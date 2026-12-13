@@ -1,0 +1,62 @@
+:root{--bg:#050505;--panel:#121110;--line:#2c2820;--ink:#f3ead7;--muted:#a29a86;--gold:#d4af5f;--on-gold:#1a1405}
+[data-theme=light]{--bg:#faf6ec;--panel:#fff;--line:#e2d8bf;--ink:#1b1608;--muted:#6f6650;--gold:#8f6b0f;--on-gold:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif}
+h1,h2,h3,.brand{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;margin:0}
+a{color:var(--gold)}
+header,footer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 5vw;border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);border-bottom:0;margin-top:48px}
+.brand{font-size:28px;color:var(--gold)}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 12px}
+button{cursor:pointer}
+button.gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold);font-weight:500}
+button.link{background:none;border:0;color:var(--ink)}
+button.link.on{color:var(--gold);border-bottom:2px solid var(--gold);border-radius:0}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+main{padding:0 5vw}
+.hero{padding:56px 0 28px;max-width:760px}
+.hero h1{font-size:clamp(40px,7vw,76px);line-height:1.02}
+.hero p{color:var(--muted);font-size:18px;max-width:52ch}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin-top:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;cursor:pointer;text-align:left}
+.card:hover{border-color:var(--gold)}
+.card h3{font-size:22px}
+.price{color:var(--gold);font-size:19px;font-weight:500;margin:6px 0}
+.muted{color:var(--muted)}
+.hide{display:none!important}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--gold);border-radius:12px;padding:24px;width:min(440px,92vw)}
+dialog::backdrop{background:#000a}
+dialog form,.stack{display:grid;gap:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+.scroll{overflow-x:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--gold);color:var(--on-gold);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center;max-width:none}
+.sky{width:100%;max-height:260px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.sky{display:none}}
+/* cards with building art */
+.card{padding:0;overflow:hidden;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.card .body{padding:14px 16px 16px}
+.art{background:linear-gradient(#2b2213,#0b0905)}
+.art svg{display:block;width:100%;height:auto}
+dialog .art{border-radius:8px;overflow:hidden}
+/* admin dashboard */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;padding:14px}
+.stat b{display:block;font:700 36px "Cormorant Garamond",Georgia,serif;color:var(--gold);line-height:1.1}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.barrow{display:grid;grid-template-columns:90px 1fr 110px;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+.bar{height:10px;background:var(--gold);border-radius:5px}
+#adminTabs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.art img{display:block;width:100%;aspect-ratio:300/160;object-fit:cover}
+.rooms{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rooms img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.rooms:empty{display:none}
