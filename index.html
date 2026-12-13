@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UrbanNest | Property Rentals in Pakistan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Outfit:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <span class="brand">UrbanNest</span>
+  <nav>
+    <button class="link on" data-view="search">Search</button>
+    <button class="link hide" data-view="owner" id="navOwner">My listings</button>
+    <button class="link hide" data-view="admin" id="navAdmin">Admin</button>
+    <button id="themeBtn" aria-label="Switch theme">Light theme</button>
+    <span id="authTop"></span>
+  </nav>
+</header>
+
+<main>
+<section id="v-search">
+  <div class="hero">
+    <div>
+      <h1>Find your next home in Pakistan</h1>
+      <p>Houses, flats and portions in Lahore, Karachi, Islamabad and more. Search by city, rent and size, then request a visit.</p>
+    </div>
+    <svg class="sky" viewBox="0 0 400 220" aria-hidden="true"><defs><pattern id="w" width="14" height="18" patternUnits="userSpaceOnUse"><rect x="3" y="4" width="7" height="9"/></pattern>
+      <g id="b"><rect x="20" y="110" width="50" height="110"/><rect x="80" y="60" width="60" height="160"/><rect x="150" y="90" width="45" height="130"/><rect x="205" y="30" width="70" height="190"/><rect x="285" y="80" width="45" height="130"/><rect x="340" y="120" width="45" height="100"/></g></defs>
+      <use href="#b" style="fill:var(--gold)"/><use href="#b" style="fill:url(#w);opacity:.45"/><rect x="0" y="218" width="400" height="2" style="fill:var(--gold)"/></svg>
+  </div>
+  <div class="filters">
+    <select id="fCity"><option value="">All cities</option></select>
+    <select id="fArea"><option value="">All areas</option></select>
+    <input id="fMin" type="number" min="0" placeholder="Min rent (PKR)">
+    <input id="fMax" type="number" min="0" placeholder="Max rent (PKR)">
+    <select id="fBeds"><option value="">Any bedrooms</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+    <button class="gold" id="fGo">Search</button>
+  </div>
+  <p class="muted" id="count"></p>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section id="v-owner" class="hide"><h2>My listings</h2><div id="ownerBox"></div></section>
+<section id="v-admin" class="hide"><h2>Admin dashboard</h2><div id="adminDash"></div><h3 style="margin-top:28px">Browse raw tables</h3><div id="adminTabs"></div><div class="scroll" id="adminBox"></div></section>
+</main>
+
+<footer>
+  <span class="muted">UrbanNest, Project 17 Property Rental Listings</span>
+  <span id="authBottom"></span>
+</footer>
+
+<dialog id="authDlg">
+  <form id="authForm">
+    <h2 id="authTitle">Sign in</h2>
+    <div id="regOnly" class="stack hide">
+      <input id="aName" placeholder="Full name" autocomplete="name">
+      <input id="aPhone" placeholder="Phone (0300-1234567)" autocomplete="tel">
+      <select id="aRole"><option value="tenant">I am looking for a home (Tenant)</option><option value="owner">I own properties (Owner)</option></select>
+    </div>
+    <input id="aEmail" type="email" placeholder="Email" required autocomplete="email">
+    <input id="aPass" type="password" placeholder="Password (6+ characters)" minlength="6" required autocomplete="current-password">
+    <button class="gold" id="authGo">Sign in</button>
+    <button type="button" class="link" id="authSwap">New here? Register</button>
+    <button type="button" class="link" id="authClose">Close</button>
+  </form>
+</dialog>
+
+<dialog id="propDlg"><div class="stack" id="propBox"></div></dialog>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ====== SETUP: Supabase dashboard > Project Settings > API se ye teen cheezein copy karein ======
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
+const ADMIN_EMAIL = 'YOUR_ADMIN_EMAIL';
+// ================================================================================================
+const demo = SUPABASE_URL.startsWith('YOUR');
+const sb = demo ? null : supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pkr = n => 'PKR ' + Number(n).toLocaleString('en-PK');
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3500); };
+const title = p => `${p.bedrooms} bed ${p.type} in ${p.areas.area_name}`;
+let user = null, role = null, profile = null, areas = [], regMode = false;
+
+// Demo data (sirf tab chalta hai jab Supabase keys abhi nahi lagi)
+const demoAreas = [['Lahore','DHA Phase 5'],['Lahore','Gulberg III'],['Lahore','Bahria Town'],['Lahore','Johar Town'],['Karachi','DHA Phase 6'],['Karachi','Clifton'],['Karachi','Gulshan-e-Iqbal'],['Islamabad','F-7'],['Islamabad','E-11'],['Islamabad','Bahria Town'],['Rawalpindi','Satellite Town'],['Bahawalpur','Model Town A']].map((a, i) => ({area_id: i + 1, city: a[0], area_name: a[1]}));
+const demoProps = Array.from({length: 56}, (_, i) => { const g = i + 1; return {property_id: g, owner_id: 1 + g % 6, area_id: 1 + g % 12, type: ['House','Flat','Portion'][g % 3], bedrooms: 1 + g % 5, size_sqft: 450 + (g * 97) % 2500, monthly_rent: 18000 + ((g * 7919) % 160) * 1000, status: g % 9 ? 'Available' : 'Rented'}; });
+
+async function getAreas() {
+  if (demo) return demoAreas;
+  const {data} = await sb.from('areas').select('*').order('city');
+  return data || [];
+}
+async function getProps(f) {
+  if (demo) return demoProps.filter(p => { const a = demoAreas[p.area_id - 1];
+    return p.status === 'Available' && (!f.city || a.city === f.city) && (!f.area || p.area_id == f.area) && (!f.min || p.monthly_rent >= f.min) && (!f.max || p.monthly_rent <= f.max) && (!f.beds || p.bedrooms == f.beds); })
+    .map(p => ({...p, areas: demoAreas[p.area_id - 1]})).sort((a, b) => a.monthly_rent - b.monthly_rent);
+  let q = sb.from('properties').select('*, areas!inner(city, area_name)').eq('status', 'Available').order('monthly_rent');
+  if (f.city) q = q.eq('areas.city', f.city);
+  if (f.area) q = q.eq('area_id', f.area);
+  if (f.min) q = q.gte('monthly_rent', f.min);
+  if (f.max) q = q.lte('monthly_rent', f.max);
+  if (f.beds) q = q.eq('bedrooms', f.beds);
+  const {data, error} = await q;
+  if (error) toast(error.message);
+  return data || [];
+}
+
+// ---------- Building art (SVG, koi external image nahi chahiye) ----------
+function art(p) {
+  const c = `hsl(${[38, 32, 45, 28, 50][p.property_id % 5]} 45% ${30 + p.property_id % 4 * 6}%)`, w = '#f3ead7';
+  const win = (x, y, n = 1) => Array.from({length: n}, (_, i) => `<rect x="${x + i * 40}" y="${y}" width="24" height="20" fill="${w}" opacity=".85"/>`).join('');
+  let b;
+  if (p.type === 'Flat') b = `<rect x="60" y="70" width="60" height="70" fill="${c}" opacity=".7"/><rect x="110" y="22" width="120" height="118" fill="${c}"/>` +
+    [0, 1, 2].map(r => [0, 1, 2].map(k => `<rect x="${124 + k * 34}" y="${34 + r * 34}" width="20" height="18" fill="${w}" opacity=".85"/>`).join('')).join('') + `<rect x="238" y="90" width="40" height="50" fill="${c}" opacity=".6"/>`;
+  else if (p.type === 'House') b = `<polygon points="70,80 150,28 230,80" fill="${w}" opacity=".9"/><rect x="85" y="80" width="130" height="60" fill="${c}"/><rect x="138" y="98" width="24" height="42" fill="#0b0905"/>${win(96, 92)}${win(180, 92)}`;
+  else b = `<rect x="55" y="50" width="190" height="90" fill="${c}"/><rect x="50" y="44" width="200" height="9" fill="${w}"/>${win(72, 64, 4)}${win(72, 102, 4)}<rect x="66" y="96" width="170" height="3" fill="${w}"/>`;
+  return `<div class="art"><svg viewBox="0 0 300 160" role="img" aria-label="${esc(p.type)} illustration"><circle cx="255" cy="32" r="12" fill="#d4af5f" opacity=".8"/>${b}<rect x="0" y="140" width="300" height="20" fill="#000" opacity=".5"/></svg></div>`;
+}
+
+// ---------- Search ----------
+function fillAreaSelect() {
+  const c = $('#fCity').value;
+  $('#fArea').innerHTML = '<option value="">All areas</option>' + areas.filter(a => !c || a.city === c).map(a => `<option value="${a.area_id}">${esc(a.area_name)} (${esc(a.city)})</option>`).join('');
+}
+async function search() {
+  const props = await getProps({city: $('#fCity').value, area: $('#fArea').value, min: +$('#fMin').value, max: +$('#fMax').value, beds: $('#fBeds').value});
+  $('#count').textContent = `${props.length} available ${props.length === 1 ? 'property' : 'properties'}` + (demo ? ' (demo data: Supabase keys abhi nahi lagi)' : '');
+  $('#grid').innerHTML = props.length ? props.map(p => `<button class="card" data-id="${p.property_id}">${art(p)}<div class="body"><h3>${esc(title(p))}</h3><div class="price">${pkr(p.monthly_rent)} / month</div><div class="muted">${esc(p.areas.city)} · ${p.size_sqft} sqft</div></div></button>`).join('') : '<p>No properties match. Try a wider rent range.</p>';
+  $('#grid').dataset.json = JSON.stringify(props);
+}
+$('#grid').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const p = JSON.parse($('#grid').dataset.json).find(x => x.property_id == c.dataset.id);
+  const canVisit = role === 'tenant' && profile;
+  $('#propBox').innerHTML = art(p) + `<h2>${esc(title(p))}</h2><div class="price">${pkr(p.monthly_rent)} / month</div><p>${esc(p.areas.city)}, ${esc(p.areas.area_name)}<br>${p.size_sqft} sqft · ${p.bedrooms} bedrooms</p>` +
+    (canVisit ? `<label>Visit date <input type="date" id="vDate" min="${new Date().toISOString().slice(0, 10)}"></label><button class="gold" id="vGo">Request visit</button>` : '<p class="muted">Sign in as a tenant to request a visit.</p>') + '<button class="link" id="pClose">Close</button>';
+  $('#propDlg').showModal();
+  $('#pClose').onclick = () => $('#propDlg').close();
+  if (canVisit) $('#vGo').onclick = async () => {
+    const d = $('#vDate').value; if (!d) return toast('Pick a visit date first.');
+    const {error} = await sb.from('visit_requests').insert({property_id: p.property_id, tenant_id: profile.tenant_id, visit_date: d});
+    if (!error) { $('#propDlg').close(); return toast('Visit requested. The owner will accept or decline.'); }
+    toast(error.code === '23505' ? 'You already requested this property for that date.' : error.message);
+  };
+});
+
+// ---------- Auth ----------
+function renderNav() {
+  const html = user ? `<span class="muted">${esc(profile?.name || user.email)}</span> <button data-act="out">Sign out</button>` : '<button data-act="in">Sign in</button> <button class="gold" data-act="reg">Register</button>';
+  $('#authTop').innerHTML = html; $('#authBottom').innerHTML = html;
+  $('#navOwner').classList.toggle('hide', role !== 'owner');
+  $('#navAdmin').classList.toggle('hide', !(user && user.email === ADMIN_EMAIL));
+}
+function openAuth(reg) {
+  if (demo) return toast('Pehle index.html mein Supabase keys lagayein.');
+  regMode = reg; $('#authTitle').textContent = reg ? 'Create account' : 'Sign in';
+  $('#authGo').textContent = reg ? 'Register' : 'Sign in';
+  $('#authSwap').textContent = reg ? 'Already registered? Sign in' : 'New here? Register';
+  $('#regOnly').classList.toggle('hide', !reg);
+  ['aName', 'aPhone'].forEach(id => $('#' + id).required = reg);
+  $('#authDlg').showModal();
+}
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+  if (a === 'in') openAuth(false);
+  if (a === 'reg') openAuth(true);
+  if (a === 'out') { await sb.auth.signOut(); user = role = profile = null; renderNav(); show('search'); }
+});
+$('#authSwap').onclick = () => openAuth(!regMode);
+$('#authClose').onclick = () => $('#authDlg').close();
+$('#authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('#aEmail').value, password = $('#aPass').value;
+  const res = regMode
+    ? await sb.auth.signUp({email, password, options: {data: {name: $('#aName').value.trim(), phone: $('#aPhone').value.trim(), role: $('#aRole').value}}})
+    : await sb.auth.signInWithPassword({email, password});
+  if (res.error) return toast(res.error.message);
+  $('#authDlg').close();
+  if (regMode && !res.data.session) return toast('Account created. Email check karein, confirm karke sign in karein.');
+  await refreshUser(); toast('Welcome!');
+});
+async function refreshUser() {
+  const {data: {session}} = await sb.auth.getSession();
+  user = session?.user || null; profile = role = null;
+  if (user) {
+    const m = user.user_metadata || {}; role = m.role || 'tenant';
+    const tbl = role === 'owner' ? 'owners' : 'tenants';
+    let {data} = await sb.from(tbl).select('*').eq('auth_id', user.id).maybeSingle();
+    if (!data && m.name) {
+      const r = await sb.from(tbl).insert({name: m.name, phone: m.phone, email: user.email}).select().single();
+      if (r.error) toast(r.error.message); data = r.data;
+    }
+    profile = data;
+  }
+  renderNav();
+  if (user && user.email === ADMIN_EMAIL) show('admin');
+}
+
+// ---------- Owner panel ----------
+async function loadOwner() {
+  const box = $('#ownerBox');
+  if (role !== 'owner' || !profile) return box.innerHTML = '<p>Register or sign in as an owner to manage listings.</p>';
+  const {data: ps} = await sb.from('properties').select('*, areas(city, area_name)').eq('owner_id', profile.owner_id).order('property_id', {ascending: false});
+  const {data: rq} = await sb.from('visit_requests').select('*, tenants(name, phone), properties(type, bedrooms, areas(area_name))').order('visit_date');
+  box.innerHTML = `<form id="addForm" class="filters"><select id="nArea" required>${areas.map(a => `<option value="${a.area_id}">${esc(a.area_name)} (${esc(a.city)})</option>`).join('')}</select>
+    <select id="nType"><option>House</option><option>Flat</option><option>Portion</option></select>
+    <input id="nBeds" type="number" min="0" placeholder="Bedrooms" required><input id="nSize" type="number" min="1" placeholder="Size (sqft)" required>
+    <input id="nRent" type="number" min="1" placeholder="Monthly rent" required><button class="gold">Add listing</button></form>
+    <h3 style="margin-top:24px">Visit requests</h3>${(rq || []).map(r => `<div class="row"><span>${esc(r.tenants?.name)} (${esc(r.tenants?.phone)}) wants ${esc(r.properties?.bedrooms)} bed ${esc(r.properties?.type)} in ${esc(r.properties?.areas?.area_name)} on ${esc(r.visit_date)}: <b>${esc(r.status)}</b></span>
+      <span><button data-req="${r.request_id}" data-s="Accepted">Accept</button> <button data-req="${r.request_id}" data-s="Declined">Decline</button></span></div>`).join('') || '<p class="muted">No requests yet.</p>'}
+    <h3 style="margin-top:24px">My properties</h3>${(ps || []).map(p => `<div class="row"><span>${esc(title(p))}, ${pkr(p.monthly_rent)}: <b>${esc(p.status)}</b></span>${p.status === 'Available' ? `<button data-rent="${p.property_id}">Mark rented</button>` : ''}</div>`).join('') || '<p class="muted">No listings yet.</p>'}`;
+  $('#addForm').onsubmit = async e => {
+    e.preventDefault();
+    const {error} = await sb.from('properties').insert({owner_id: profile.owner_id, area_id: +$('#nArea').value, type: $('#nType').value, bedrooms: +$('#nBeds').value, size_sqft: +$('#nSize').value, monthly_rent: +$('#nRent').value});
+    error ? toast(error.message) : (toast('Listing added.'), loadOwner());
+  };
+}
+$('#ownerBox').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rent) await sb.from('properties').update({status: 'Rented'}).eq('property_id', b.dataset.rent);
+  if (b.dataset.req) await sb.from('visit_requests').update({status: b.dataset.s}).eq('request_id', b.dataset.req);
+  if (b.dataset.rent || b.dataset.req) loadOwner();
+});
+
+// ---------- Admin dashboard ----------
+async function loadAdmin() {
+  const box = $('#adminDash'); if (demo) return box.innerHTML = '<p>Supabase keys lagayein, phir dashboard live data dikhayega.</p>';
+  const cnt = async (t, f) => { let q = sb.from(t).select('*', {count: 'exact', head: true}); if (f) q = q.eq(f[0], f[1]); return (await q).count ?? 0; };
+  const [a, o, p, t, v, av, pe] = await Promise.all([cnt('areas'), cnt('owners'), cnt('properties'), cnt('tenants'), cnt('visit_requests'), cnt('properties', ['status', 'Available']), cnt('visit_requests', ['status', 'Pending'])]);
+  const {data: lp} = await sb.from('properties').select('*, areas(city, area_name), owners(name)').order('property_id', {ascending: false}).limit(8);
+  const {data: lr} = await sb.from('visit_requests').select('*, tenants(name), properties(type, bedrooms, areas(area_name))').order('request_id', {ascending: false}).limit(8);
+  const {data: all} = await sb.from('properties').select('monthly_rent, areas(city)');
+  const by = {}; (all || []).forEach(x => (by[x.areas.city] = by[x.areas.city] || []).push(x.monthly_rent));
+  const avg = Object.entries(by).map(([c, r]) => [c, Math.round(r.reduce((s, n) => s + n, 0) / r.length)]), mx = Math.max(...avg.map(x => x[1]), 1);
+  box.innerHTML = `<div class="stats">${[['Areas', a, ''], ['Owners', o, ''], ['Properties', p, `${av} available, ${p - av} rented`], ['Tenants', t, ''], ['Visit requests', v, `${pe} pending`]].map(s => `<div class="stat"><b>${s[1]}</b>${s[0]}<div class="muted">${s[2]}</div></div>`).join('')}</div>
+  <p class="muted">Last updated ${new Date().toLocaleTimeString()}, auto-refresh har 15 seconds. <button id="adRefresh">Refresh now</button></p>
+  <div class="cols"><div class="box"><h3>Average rent by city</h3>${avg.map(([c, r]) => `<div class="barrow"><span>${esc(c)}</span><div class="bar" style="width:${Math.round(r / mx * 100)}%"></div><span>${pkr(r)}</span></div>`).join('')}</div>
+  <div class="box"><h3>Latest listings</h3>${(lp || []).map(x => `<div class="row"><span>${esc(title(x))}<br><span class="muted">by ${esc(x.owners?.name)}, ${esc(x.created_at)}</span></span><b>${esc(x.status)}</b></div>`).join('')}</div>
+  <div class="box"><h3>Latest visit requests</h3>${(lr || []).map(r => `<div class="row"><span>${esc(r.tenants?.name)}: ${esc(r.properties?.bedrooms)} bed ${esc(r.properties?.type)}, ${esc(r.properties?.areas?.area_name)}<br><span class="muted">visit ${esc(r.visit_date)}</span></span><b>${esc(r.status)}</b></div>`).join('')}</div></div>`;
+  $('#adRefresh').onclick = loadAdmin;
+}
+setInterval(() => { if (!$('#v-admin').classList.contains('hide')) loadAdmin(); }, 15000);
+
+// ---------- Admin panel ----------
+const TABLES = ['areas', 'owners', 'properties', 'tenants', 'visit_requests'];
+$('#adminTabs').innerHTML = TABLES.map(t => `<button data-t="${t}">${t}</button>`).join('');
+$('#adminTabs').addEventListener('click', async e => {
+  const t = e.target.dataset.t; if (!t) return;
+  const {data, error} = await sb.from(t).select('*').limit(300);
+  if (error) return toast(error.message);
+  if (!data.length) return $('#adminBox').innerHTML = '<p>Table is empty.</p>';
+  const cols = Object.keys(data[0]);
+  $('#adminBox').innerHTML = `<p class="muted">${esc(t)}: ${data.length} rows</p><table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${data.map(r => `<tr>${cols.map(c => `<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</table>`;
+});
+
+// ---------- Views, theme, start ----------
+function show(v) {
+  ['search', 'owner', 'admin'].forEach(n => $('#v-' + n).classList.toggle('hide', n !== v));
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'owner') loadOwner();
+  if (v === 'admin') loadAdmin();
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('#themeBtn').textContent = t === 'dark' ? 'Light theme' : 'Dark theme';
+  try { localStorage.setItem('theme', t); } catch (e) {}
+}
+$('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+$('#fCity').onchange = fillAreaSelect;
+$('#fGo').onclick = search;
+(async () => {
+  try { setTheme(localStorage.getItem('theme') || 'dark'); } catch (e) {}
+  areas = await getAreas();
+  $('#fCity').innerHTML += [...new Set(areas.map(a => a.city))].map(c => `<option>${esc(c)}</option>`).join('');
+  fillAreaSelect(); renderNav();
+  if (!demo) await refreshUser();
+  search();
+})();
+</script>
+</body>
+</html>
