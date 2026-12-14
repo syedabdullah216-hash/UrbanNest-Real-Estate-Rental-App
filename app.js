@@ -1,6 +1,6 @@
 /* EstateFlow starter app. Configure SUPABASE_URL and SUPABASE_ANON_KEY below. */
-const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const SUPABASE_URL = "https://yeheboeqierhclqwdkpk.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_2i2NIYRApokIQr08mJoF_Q_odjatWjh";
 const configured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
 const db = configured && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const $ = (s, root=document) => root.querySelector(s);
